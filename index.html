@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Milk Tracker</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e7d32">
+
+<style>
+body{
+  font-family: Arial;
+  background:#eef3ff;
+  margin:0;
+  padding:10px;
+}
+h1{text-align:center;}
+
+.rate-box{
+  background:#fff;
+  padding:10px;
+  border-radius:10px;
+  text-align:center;
+  margin-bottom:10px;
+}
+.rate-box input{
+  font-size:18px;
+  width:130px;
+  padding:6px;
+}
+
+.month{
+  background:#fff;
+  margin:12px 0;
+  padding:10px;
+  border-radius:12px;
+}
+
+.days{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+}
+
+.day{
+  border-radius:10px;
+  padding:6px;
+  text-align:center;
+}
+
+/* Colors */
+.green{background:#43a047;color:#0b3d1f;}
+.red{background:#c62828;color:#fff;}
+.gray{background:#f1f1f1;color:#000;}
+
+.day-number{
+  font-size:16px;
+  font-weight:bold;
+}
+
+.day input{
+  margin-top:4px;
+  width:90%;
+  font-size:16px;
+  padding:4px;
+  text-align:center;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+
+.total{
+  margin-top:8px;
+  font-weight:bold;
+}
+
+.note{
+  text-align:center;
+  color:#555;
+  margin-bottom:8px;
+}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+
+</head>
+
+<body>
+
+<h1>🥛 Milk Daily Tracker</h1>
+
+<div class="rate-box">
+₹ प्रति लीटर रेट<br>
+<input type="number" id="rate" placeholder="जैसे 50">
+</div>
+
+<div class="note">
+हर दिन का दूध (Litre में): 0, 0.5, 1, 1.5 …
+</div>
+
+<div id="calendar"></div>
+
+<script>
+/* ===============================
+   LEAP YEAR + DAYS IN MONTH
+================================ */
+function daysInMonth(year, month){
+  return new Date(year, month + 1, 0).getDate();
+}
+
+/* ===============================
+   LAST 4 MONTH AUTO CLEANUP
+================================ */
+function cleanupOldData(){
+  let saved = JSON.parse(localStorage.getItem("milkData")) || {};
+  let cleaned = {};
+  let now = new Date();
+  let valid = [];
+
+  for(let i=0;i<4;i++){
+    let d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    valid.push(d.getFullYear()+"-"+d.getMonth());
+  }
+
+  for(let key in saved){
+    let p = key.split("-");
+    let y = p[0];
+    let m = Number(p[1]) - 1;
+    if(valid.includes(y+"-"+m)){
+      cleaned[key] = saved[key];
+    }
+  }
+
+  localStorage.setItem("milkData", JSON.stringify(cleaned));
+  return cleaned;
+}
+
+let data = cleanupOldData();
+
+const monthNames=[
+ "January","February","March","April","May","June",
+ "July","August","September","October","November","December"
+];
+
+let rateInput=document.getElementById("rate");
+rateInput.value=localStorage.getItem("milkRate")||"";
+
+rateInput.addEventListener("input",()=>{
+  localStorage.setItem("milkRate",rateInput.value);
+  render();
+});
+
+function render(){
+  const calendar=document.getElementById("calendar");
+  calendar.innerHTML="";
+  let rate=Number(rateInput.value)||0;
+
+  let now=new Date();
+
+  for(let back=0; back<4; back++){
+    let d=new Date(now.getFullYear(), now.getMonth()-back, 1);
+    let year=d.getFullYear();
+    let month=d.getMonth();
+    let totalDays=daysInMonth(year, month);
+
+    let div=document.createElement("div");
+    div.className="month";
+    div.innerHTML=`<h3>${monthNames[month]} ${year}</h3>`;
+
+    let days=document.createElement("div");
+    days.className="days";
+
+    let totalL=0;
+
+    for(let day=1; day<=totalDays; day++){
+      let key=`${year}-${month+1}-${day}`;
+      let val=data[key];
+      let num=Number(val);
+      if(!isNaN(num)) totalL+=num;
+
+      let cls="gray";
+      if(num>0) cls="green";
+      else if(val==="0") cls="red";
+
+      let box=document.createElement("div");
+      box.className=`day ${cls}`;
+      box.innerHTML=`
+        <div class="day-number">${day}</div>
+        <input type="number" step="0.1" value="${val||""}"
+        onchange="save('${key}',this.value)">
+      `;
+      days.appendChild(box);
+    }
+
+    div.appendChild(days);
+    div.innerHTML+=`
+      <div class="total">
+        Total Milk: ${totalL} L<br>
+        Amount: ₹${totalL * rate}
+      </div>
+    `;
+    calendar.appendChild(div);
+  }
+}
+
+function save(key,value){
+  if(value==="") delete data[key];
+  else data[key]=value;
+  localStorage.setItem("milkData",JSON.stringify(data));
+  render();
+}
+
+render();
+
+/* PWA */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
